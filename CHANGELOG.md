@@ -6,6 +6,12 @@ not a promise.
 
 ## [Unreleased]
 
+## [0.10.0]
+
+This pre-1.0 minor release removes the embedded `endoxa.solver` engine and
+`lark` dependency in favor of `unsat>=0.3.0`, and exposes the governance input
+validators publicly. Migrate callers before upgrading from 0.9.0.
+
 ### Migration
 
 - Replace any imports from `endoxa.solver` with `unsat` directly (or
@@ -13,16 +19,25 @@ not a promise.
   premises and conjectures). Parsed formula values returned by governance and
   accepted by `endoxa.instruments.coverage` are now `unsat.Expr` instances.
 
+### Added
+
+- Expose `canonical_atom`, `validate_id`, and `validate_confidence` in the
+  public `endoxa.governance` API so callers can validate individual inputs
+  before constructing an `Assertion`.
+
 ### Changed
 
 - Replace the embedded `endoxa.solver` engine and `lark` dependency with
   `unsat>=0.3.0`, wrapped internally by `endoxa.governance._solver` so
   malformed TPTP inputs continue to raise `endoxa.errors.RuleSyntaxError`.
+- Rewrite `README.md`, `AGENTS.md`, `examples/README.md`, and `SECURITY.md` to
+  reflect the `unsat`-backed architecture and caller-owned boundary.
 
 ### Removed
 
 - Remove the embedded `endoxa.solver` package and `lark` runtime dependency
   without compatibility aliases.
+- Remove the generated `openwiki/` directory and `CLAUDE.md` pointer.
 
 ## [0.9.0]
 
