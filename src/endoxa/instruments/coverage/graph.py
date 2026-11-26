@@ -11,8 +11,8 @@ from itertools import combinations
 from typing import TYPE_CHECKING
 
 import networkx as nx
-
-from endoxa.solver import BOOL_SORT, App, Expr
+from unsat import Expr
+from unsat.syntax import App, DeclKind, Quantifier
 
 # ``nx.Graph`` is generic to a type checker and a plain class at runtime, so
 # ``nx.Graph[str]`` in a signature raises when anything reads the annotations
@@ -24,57 +24,59 @@ if TYPE_CHECKING:
 else:
     PredicateGraph = nx.Graph
 
-# Connective/equality declaration names that are never predicate symbols, even
-# though they're Bool-sorted applications like any predicate.
-# ``Implies`` desugars to ``Or(Not(p), q)`` at construction time
-# (:mod:`endoxa.solver`), so it never appears as its own node.
-_NON_PREDICATE_DECLS = frozenset({"And", "Or", "Not", "Eq"})
-
 
 def _predicate_symbols(expr: Expr) -> set[str]:
     """Collect the predicate symbols appearing anywhere in ``expr``.
 
-    Walks the AST via ``Expr.children`` (quantifiers descend into their body,
-    applications descend into their arguments) and treats any Bool-sorted
-    ``App`` node whose declaration isn't a logical connective or equality as a
-    predicate symbol, identified by its declaration name -- granularity is the
-    symbol, and arity is ignored. Function/constant
-    applications (e.g. ``socrates``) are term-sorted, not Bool-sorted, so
-    they're excluded without needing a name-based allowlist.
+    Walks the ``unsat`` AST (quantifiers descend into their body, applications
+    descend into their arguments) and treats any Bool-sorted ``App`` node whose
+    declaration is uninterpreted as a predicate symbol, identified by its
+    declaration name -- granularity is the symbol, and arity is ignored.
+    Function/constant applications (e.g. ``socrates``) are term-sorted, not
+    Bool-sorted, so they are excluded without needing a name-based allowlist.
     """
     symbols: set[str] = set()
-    stack = [expr]
+    stack: list[Expr] = [expr]
     while stack:
         node = stack.pop()
-        if isinstance(node, App) and node.sort is BOOL_SORT and node.decl.name not in _NON_PREDICATE_DECLS:
-            symbols.add(node.decl.name)
-        stack.extend(node.children)
+        if isinstance(node, App):
+            if node.is_bool and node.decl.is_uninterpreted:
+                symbols.add(node.decl.name)
+            stack.extend(node.args)
+        elif isinstance(node, Quantifier):
+            stack.append(node.body)
     return symbols
 
 
 def _split_by_polarity(expr: Expr) -> tuple[set[str], set[str]]:
     """Split a rule's predicate symbols into (antecedents, consequents) by polarity.
 
-    ``Implies`` desugars to ``Or(Not(p), q)`` at construction (:mod:`endoxa.solver`),
-    so an implication rule ``p(X) => q(X)`` becomes ``Or(Not(p(X)), q(X))``: the
-    antecedent predicate sits under a ``Not`` (negative polarity) and the consequent
-    is bare (positive polarity). Walking the AST while tracking how many ``Not`` nodes
-    enclose each predicate recovers the direction that :func:`build_predicate_graph`
-    (undirected) discards. A predicate at negative polarity is an
-    antecedent, at positive polarity a consequent; a bare fact axiom contributes a
-    single positive (consequent) predicate with no antecedents.
+    An implication ``p(X) => q(X)`` keeps ``DeclKind.IMPLIES`` (flips polarity
+    for its antecedent and preserves polarity for its consequent), while ``Not``
+    flips polarity for its operand. Walking the AST while tracking polarity
+    recovers the direction that :func:`build_predicate_graph` (undirected)
+    discards. A predicate at negative polarity is an antecedent, at positive
+    polarity a consequent; a bare fact axiom contributes a single positive
+    (consequent) predicate with no antecedents.
     """
     antecedents: set[str] = set()
     consequents: set[str] = set()
     stack: list[tuple[Expr, bool]] = [(expr, True)]
     while stack:
         node, positive = stack.pop()
-        if isinstance(node, App) and node.sort is BOOL_SORT and node.decl.name not in _NON_PREDICATE_DECLS:
-            (consequents if positive else antecedents).add(node.decl.name)
-            continue  # arguments are term-sorted; no nested predicates to visit
-        flip = isinstance(node, App) and node.decl.name == "Not"
-        child_polarity = not positive if flip else positive
-        stack.extend((child, child_polarity) for child in node.children)
+        if isinstance(node, App):
+            if node.is_bool and node.decl.is_uninterpreted:
+                (consequents if positive else antecedents).add(node.decl.name)
+                continue  # arguments are term-sorted; no nested predicates to visit
+            if node.decl.kind is DeclKind.NOT:
+                stack.append((node.args[0], not positive))
+            elif node.decl.kind is DeclKind.IMPLIES:
+                stack.append((node.args[0], not positive))
+                stack.append((node.args[1], positive))
+            else:
+                stack.extend((arg, positive) for arg in node.args)
+        elif isinstance(node, Quantifier):
+            stack.append((node.body, positive))
     return antecedents, consequents
 
 

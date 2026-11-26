@@ -2,13 +2,15 @@
 
 from itertools import combinations
 
+from unsat import Expr
+
 from endoxa.errors import InvalidArgumentError
 from endoxa.governance._checking import check_entailment as check_expressions
+from endoxa.governance._solver import check_satisfiability, disjoin, make_ground_atom, negate
 from endoxa.governance._validation import canonical_atom
 from endoxa.governance.formulas import parse_premise_fof, parse_query_fof
 from endoxa.governance.premises import PremiseSet
 from endoxa.governance.results import Assumption, ConsistencyResult, EntailmentResult
-from endoxa.solver import BOOL_SORT, Expr, FuncDecl, Not, Or, Solver, USort, global_ctx
 from endoxa.syntax.atoms import parse_atom
 
 FUNCTIONAL_MIN_ARITY = 2
@@ -18,10 +20,7 @@ def _atom_expression(text: str) -> Expr:
     """Translate the validated ground-atom syntax used by Assertion and scope."""
     text = canonical_atom(text)
     atom = parse_atom(text)
-    sort = USort("U")
-    arguments = tuple(global_ctx.mk_app(FuncDecl(argument, (), sort)) for argument in atom.args) if atom else ()
-    predicate = FuncDecl(atom.predicate if atom else text, tuple(sort for _ in arguments), BOOL_SORT)
-    return global_ctx.mk_app(predicate, *arguments)
+    return make_ground_atom(atom.predicate if atom else text, atom.args if atom else ())
 
 
 def validate_limits(max_rounds: int | None, max_matches: int | None) -> None:
@@ -52,7 +51,7 @@ def theory(premises: PremiseSet) -> list[Expr]:
             and left.args[:-1] == right.args[:-1]
             and left.args[-1] != right.args[-1]
         ):
-            expressions.append(Or(Not(_atom_expression(left_text)), Not(_atom_expression(right_text))))
+            expressions.append(disjoin(negate(_atom_expression(left_text)), negate(_atom_expression(right_text))))
     return expressions
 
 
@@ -63,7 +62,7 @@ def signed_assertions(premises: PremiseSet, *, exclude_atom: str | None = None) 
         if assertion.atom == exclude_atom:
             continue
         atom = _atom_expression(assertion.atom)
-        result.append(atom if assertion.truth_value else Not(atom))
+        result.append(atom if assertion.truth_value else negate(atom))
     return result
 
 
@@ -82,12 +81,14 @@ def check_consistency(
     owners = {}
     for assumption in assumptions:
         atom = _atom_expression(assumption.atom)
-        owners[atom if assumption.truth_value else Not(atom)] = assumption
-    solver = Solver()
-    for expr in expressions:
-        solver.add(expr)
-    status = solver.check(*owners, max_rounds=max_rounds, max_matches=max_matches)
-    core = tuple(owners[expr] for expr in solver.unsat_core()) if status == "UNSAT" else ()
+        owners[atom if assumption.truth_value else negate(atom)] = assumption
+    status, core_exprs = check_satisfiability(
+        expressions,
+        tuple(owners),
+        max_rounds=max_rounds,
+        max_matches=max_matches,
+    )
+    core = tuple(owners[expr] for expr in core_exprs) if status == "UNSAT" else ()
     return ConsistencyResult(status=status, assumptions=assumptions, core=core)
 
 
@@ -123,7 +124,7 @@ def check_support(
     target = _atom_expression(atom)
     return check_expressions(
         [*theory(premises), *signed_assertions(premises, exclude_atom=atom)],
-        target if truth_value else Not(target),
+        target if truth_value else negate(target),
         max_rounds=max_rounds,
         max_matches=max_matches,
     )

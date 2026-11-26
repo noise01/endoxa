@@ -13,17 +13,14 @@ python examples/06_revision_proposals.py
 | [`02_a_tie_is_not_a_coin_flip.py`](02_a_tie_is_not_a_coin_flip.py) | Equally ranked repairs defer and leave original claims unchanged. |
 | [`03_what_the_instruments_say.py`](03_what_the_instruments_say.py) | Confidence read against outcomes, three ways kept apart because they fail differently. |
 | [`04_check_support.py`](04_check_support.py) | Independent support from another assertion and a rule, excluding the target's own assertion. |
-| [`05_public_solver_interfaces.py`](05_public_solver_interfaces.py) | Expression bodies and public AST types. |
+| [`05_public_solver_interfaces.py`](05_public_solver_interfaces.py) | Parsed ``unsat.Expr`` rule bodies, TPTP serialization, and coverage links. |
 | [`06_revision_proposals.py`](06_revision_proposals.py) | One withdrawn ID does not erase other owners or reverse its original polarity. |
 | [`07_bounded_revisions.py`](07_bounded_revisions.py) | Two independent conflicts need two withdrawals; a total-check budget can defer. |
 
-Examples 01, 02, 04 and 06 use the public premise API introduced in 0.8.0.
-Example 05 uses the public solver constructors. Callers own history, confidence
-updates and application.
-
-Example 07 uses unreleased `max_withdrawals` and `max_checks` controls. Run it
-from a development install of this checkout, not published 0.8.0. It searches a
-bounded scope and does not apply or store its proposed withdrawals.
+Examples 01, 02, 04, 06, and 07 use the `endoxa.governance` premise and
+bounded-revision API (`max_withdrawals`, `max_checks`).
+Example 05 inspects the `unsat.Expr` AST returned by `parse_premise_fof`.
+Callers own history, confidence updates, and application.
 
 The streams in them are scripted. Nothing here measures an agent — the examples
 show what the library reports, which is not the same as showing that reporting

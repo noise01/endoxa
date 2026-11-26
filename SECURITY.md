@@ -12,9 +12,9 @@ fix lands in the next release, whenever that is.
 
 ## What this library does and does not do
 
-endoxa decides what to do about beliefs it is given: it checks them against the
-rules it is given, and returns the operations to perform. It does not execute
-anything, open a network connection, read the filesystem, or hold credentials.
+endoxa checks premises it is given against the rules it is given and proposes
+verified revisions. It does not execute anything, open a network connection,
+read the filesystem, or hold credentials.
 
 Two things follow that are worth stating, because they are the shape a problem
 here would take.
@@ -27,5 +27,5 @@ would treat a query.
 
 **The answer is about consistency, not about truth.** A belief set can be
 perfectly consistent and entirely wrong. Nothing here validates that a belief
-corresponds to the world, and a system that reads `consistent` as `correct` is
+corresponds to the world, and a system that reads `SAT` as `correct` is
 making a claim this library never made.

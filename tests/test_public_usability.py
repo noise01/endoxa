@@ -1,31 +1,32 @@
-"""Public interfaces describe their behavior and expose AST classes."""
+"""Public interfaces return ``unsat.Expr`` values that compose with ``unsat`` and coverage."""
 
-from endoxa.solver import (
-    BOOL_SORT,
-    Bool,
-    BoundVar,
-    BoundVarExpr,
-    ForAll,
-    Function,
-    MultiPattern,
-    Pattern,
-    USort,
-    parse_fof,
-    to_tptp_expr,
-)
-from endoxa.solver.parsers import to_tptp_expr as parser_serializer
+from unsat import UNSAT, Expr, Solver
+from unsat.parser import to_tptp_expr
+
+from endoxa.governance import parse_premise_fof, parse_query_fof
+from endoxa.instruments.coverage import build_predicate_graph, rule_antecedent_links
 
 
-def test_expression_body_keeps_terms_and_formula_round_trip():
-    assert to_tptp_expr is parser_serializer
-    assert to_tptp_expr(Bool("ready")) == "ready"
-    item = USort("item")
-    x = BoundVar("X", item)
-    predicate = Function("available", item, BOOL_SORT)
-    formula = ForAll([x], predicate(x))
-    body = to_tptp_expr(formula)
-    name, role, restored = parse_fof(f"fof(sample, axiom, {body}).")
+def test_parsed_premises_and_queries_interop_with_unsat_and_coverage() -> None:
+    name, role, rule_expr = parse_premise_fof(
+        "fof(sample, axiom, ![X] : (human(X) => mortal(X))).",
+    )
     assert (name, role) == ("sample", "axiom")
-    assert to_tptp_expr(restored) == body
-    assert isinstance(x, BoundVarExpr)
-    assert isinstance(MultiPattern(predicate(x)), Pattern)
+    assert isinstance(rule_expr, Expr)
+
+    body = to_tptp_expr(rule_expr)
+    _, _, restored = parse_premise_fof(f"fof(sample, axiom, {body}).")
+    assert restored is rule_expr
+
+    _, _, fact_expr = parse_premise_fof("fof(fact, axiom, human(socrates)).")
+    q_name, q_role, query_expr = parse_query_fof("fof(goal, conjecture, mortal(socrates)).")
+    assert (q_name, q_role) == ("goal", "conjecture")
+    assert isinstance(query_expr, Expr)
+
+    solver = Solver(rule_expr.ctx)
+    solver.add(rule_expr, fact_expr, rule_expr.ctx.mk_not(query_expr))
+    assert solver.check() is UNSAT
+
+    graph = build_predicate_graph([rule_expr])
+    assert graph.has_edge("human", "mortal")
+    assert rule_antecedent_links([rule_expr]) == {"mortal": {"human"}}

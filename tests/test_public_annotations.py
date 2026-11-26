@@ -70,8 +70,8 @@ def test_every_exported_annotation_resolves(module_name):
 
 def test_the_walk_covers_the_packages_a_reader_imports_from():
     """The control: walking an empty list passes the test above for free."""
-    assert len(EXPORTING_PACKAGES) >= 6, EXPORTING_PACKAGES
-    for layer in ("endoxa.governance", "endoxa.solver", "endoxa.syntax", "endoxa.trace"):
+    assert len(EXPORTING_PACKAGES) >= 5, EXPORTING_PACKAGES
+    for layer in ("endoxa.governance", "endoxa.syntax", "endoxa.trace"):
         assert layer in EXPORTING_PACKAGES
         assert _exported(layer), f"{layer} exported no callable, so nothing above was checked"
 

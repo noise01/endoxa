@@ -4,10 +4,9 @@ Stated as a rule in ``endoxa/errors.py``, and a rule nothing checks holds until
 the next person who has not read it. This reads every ``raise`` in the source and
 every escape route out of the package, rather than trusting the convention.
 
-The rule earns its keep at one place in particular. A grammar library sits under
-the TPTP front end, and before this its exceptions came out of ``govern`` --
-so handling a typo in a rule meant importing ``lark`` to name the type, and
-pinning a dependency this package documents as an internal detail.
+The rule earns its keep at one place in particular: ``unsat.parser`` sits under
+the TPTP front end, so malformed axioms must be translated at the boundary into
+``RuleSyntaxError`` rather than leaking ``TPTPParseError`` directly.
 """
 
 import ast
@@ -18,8 +17,7 @@ import pytest
 
 import endoxa.errors
 from endoxa.errors import EndoxaError, RuleSyntaxError
-from endoxa.governance import PremiseSet, check_consistency
-from endoxa.solver import parse_fof
+from endoxa.governance import PremiseSet, check_consistency, parse_premise_fof
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -72,7 +70,7 @@ class TestTheParserDoesNotReachThrough:
 
     def test_a_malformed_axiom_raises_ours(self):
         with pytest.raises(RuleSyntaxError) as caught:
-            parse_fof("fof(r, axiom, ![X] : human(X)")  # no terminating period
+            parse_premise_fof("fof(r, axiom, ![X] : human(X)")  # no terminating period
         assert "fof" in str(caught.value)
 
     def test_it_arrives_through_the_governance_entry_point_too(self):
@@ -83,24 +81,21 @@ class TestTheParserDoesNotReachThrough:
     def test_the_parser_diagnosis_is_kept_as_the_cause(self):
         """Wrapped, not swallowed: the line and column are still reachable."""
         with pytest.raises(RuleSyntaxError) as caught:
-            parse_fof("fof(r, axiom, ![X] : human(X)")
+            parse_premise_fof("fof(r, axiom, ![X] : human(X)")
         assert caught.value.__cause__ is not None
-        assert "lark" in type(caught.value.__cause__).__module__
+        assert "unsat.parser" in type(caught.value.__cause__).__module__
 
     def test_it_is_still_catchable_as_a_builtin(self):
         """A caller who never reads ``endoxa.errors`` keeps working."""
         with pytest.raises(ValueError, match="TPTP"):
-            parse_fof("fof(r, axiom, ![X] : human(X)")
+            parse_premise_fof("fof(r, axiom, ![X] : human(X)")
 
-    def test_nothing_outside_the_parser_imports_the_grammar_library(self):
-        """One boundary to hold, so it is worth knowing there is only one.
-
-        Read off the imports rather than the text: ``errors.py`` names ``lark`` in
-        its docstring, saying what used to come out of here, and a substring
-        search cannot tell that from a dependency.
-        """
-        importers = []
+    def test_nothing_outside_the_adapter_imports_unsat_parser_or_lark(self):
+        """Keep parser imports confined to ``governance/_solver.py`` and forbid ``lark``."""
+        parser_importers = []
+        lark_importers = []
         for path in sorted((ROOT / "src").rglob("*.py")):
+            rel = path.relative_to(ROOT).as_posix()
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                 imported = (
                     [alias.name for alias in node.names]
@@ -109,6 +104,9 @@ class TestTheParserDoesNotReachThrough:
                     if isinstance(node, ast.ImportFrom)
                     else []
                 )
+                if any(name == "unsat.parser" or name.startswith("unsat.parser.") for name in imported):
+                    parser_importers.append(rel)
                 if any(name.split(".")[0] == "lark" for name in imported):
-                    importers.append(path.relative_to(ROOT).as_posix())
-        assert sorted(set(importers)) == ["src/endoxa/solver/parsers/_grammar.py"], importers
+                    lark_importers.append(rel)
+        assert sorted(set(parser_importers)) == ["src/endoxa/governance/_solver.py"], parser_importers
+        assert lark_importers == [], lark_importers

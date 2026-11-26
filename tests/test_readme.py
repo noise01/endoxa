@@ -52,4 +52,4 @@ class TestTheExampleRuns:
         # package's own error now, so the control can say which one instead of
         # grepping a dependency's message for "unexpected".
         with pytest.raises(RuleSyntaxError):
-            _run("from endoxa.solver.parsers.tptp import parse_fof\nparse_fof('fof(a, axiom, p(x))')")
+            _run("from endoxa.governance import parse_premise_fof\nparse_premise_fof('fof(a, axiom, p(x))')")

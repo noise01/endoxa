@@ -4,11 +4,12 @@ Submit explicit premises for consistency, entailment, independent support, or a
 verified revision proposal. Callers own adopted membership, confidence updates,
 history, storage, and application; this package writes no ledger.
 
-The five packages are a DAG, listed here bottom-up:
+The four packages and shared error module form a DAG, listed here bottom-up:
 
+- ``endoxa.errors`` -- the ``EndoxaError`` exception hierarchy.
 - ``endoxa.syntax`` -- the shape of an atom: predicate, arity, arguments.
-- ``endoxa.solver`` -- a self-contained SMT engine deciding satisfiability.
-- ``endoxa.governance`` -- premise checks and verified revision proposals.
+- ``endoxa.governance`` -- premise checks and verified revision proposals, backed
+  by the ``unsat`` SMT solver and its zero-dependency TPTP FOF parser.
 - ``endoxa.trace`` -- the ordered series of an agent's conscious propositions.
 - ``endoxa.instruments`` -- calibration and coverage measures, imported by nothing
   else, because a measure its subject can reach is a measure its subject can

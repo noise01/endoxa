@@ -6,6 +6,24 @@ not a promise.
 
 ## [Unreleased]
 
+### Migration
+
+- Replace any imports from `endoxa.solver` with `unsat` directly (or
+  `endoxa.governance.parse_premise_fof` / `parse_query_fof` for validated FOF
+  premises and conjectures). Parsed formula values returned by governance and
+  accepted by `endoxa.instruments.coverage` are now `unsat.Expr` instances.
+
+### Changed
+
+- Replace the embedded `endoxa.solver` engine and `lark` dependency with
+  `unsat>=0.3.0`, wrapped internally by `endoxa.governance._solver` so
+  malformed TPTP inputs continue to raise `endoxa.errors.RuleSyntaxError`.
+
+### Removed
+
+- Remove the embedded `endoxa.solver` package and `lark` runtime dependency
+  without compatibility aliases.
+
 ## [0.9.0]
 
 This pre-1.0 minor release changes the public revision trial and binding types.

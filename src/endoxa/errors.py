@@ -1,11 +1,10 @@
 """What this package raises, and one name that catches all of it.
 
 A caller who wants to handle a bad rule string has to be able to name the thing
-that gets raised. Before this module the answer was ``lark.exceptions.UnexpectedToken``:
-the grammar library reached through :func:`~endoxa.solver.parse_fof` and out of
-:func:`~endoxa.governance.check_consistency`, so handling a typo in an axiom meant importing
-a dependency this package documents as an internal detail, and pinning a
-behaviour it reserves the right to change.
+that gets raised. Wrapping the underlying ``unsat.parser.TPTPParseError`` at
+the boundary of :func:`~endoxa.governance.parse_premise_fof` and
+:func:`~endoxa.governance.check_consistency` keeps callers decoupled from the
+underlying parser error type.
 
 Everything raised on this package's own behalf now derives from
 :class:`EndoxaError`. That is a rule with a test behind it rather than a

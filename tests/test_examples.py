@@ -38,9 +38,10 @@ CLAIMS: dict[str, tuple[str, ...]] = {
     ),
     "04_check_support.py": ("independent support: ENTAILED", "source: tool"),
     "05_public_solver_interfaces.py": (
-        "expression body: label(X)",
-        "bound-variable type: True",
-        "pattern type: True",
+        "parsed header: rule_mortal (axiom)",
+        "unsat expr type: True",
+        "expression body: (! [X] : (human(X) => mortal(X)))",
+        "antecedent links: {'mortal': {'human'}}",
     ),
     "01_a_contradiction_is_caught.py": (
         "consistency: UNSAT",

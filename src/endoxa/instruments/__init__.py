@@ -11,8 +11,7 @@ and "are its rules actually connected to one another".
 - **coverage** -- how densely the rules connect the predicates, which is the
   difference between a glossary and a theory.
 
-Its place in the package's dependency order is the mirror image of the solver's.
-The solver sits below everything and is imported by everything; instruments sits
+Its place in the package's dependency order is clear: instruments sits
 above everything and is imported by *nothing*. That direction is the point rather
 than an accident: something that depended on its own instrument could not be
 measured independently of it. The dependency is forbidden by contract and checked

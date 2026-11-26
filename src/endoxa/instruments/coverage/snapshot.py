@@ -9,9 +9,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import networkx as nx
+from unsat import Expr
 
 from endoxa.instruments.coverage.graph import build_predicate_graph
-from endoxa.solver import Expr
 from endoxa.syntax.atoms import parse_atom
 
 

@@ -1,8 +1,23 @@
 """Strict additive FOF entry points and the supported query fragment."""
 
+from unsat.syntax import App, BoundVar, Const, DeclKind, Expr, Quantifier, SortKind
+
 from endoxa.errors import InvalidArgumentError, RuleSyntaxError, SortMismatchError
-from endoxa.solver import BOOL_SORT, App, Const, Expr, Quantifier, USort, Var, parse_fof
-from endoxa.solver.ast.expr import BoundVar, Pattern
+from endoxa.governance._solver import parse_fof_statement
+
+_ALLOWED_DECL_KINDS = frozenset(
+    {
+        DeclKind.UNINTERPRETED,
+        DeclKind.NOT,
+        DeclKind.AND,
+        DeclKind.OR,
+        DeclKind.IMPLIES,
+        DeclKind.XOR,
+        DeclKind.EQ,
+        DeclKind.DISTINCT,
+        DeclKind.ITE,
+    }
+)
 
 
 def parse_premise_fof(text: str) -> tuple[str, str, Expr]:
@@ -24,7 +39,7 @@ def _parse_role(text: str, roles: frozenset[str]) -> tuple[str, str, Expr]:
     if not isinstance(text, str):
         msg = "Expected one FOF statement as a string"
         raise RuleSyntaxError(msg)
-    name, role, formula = parse_fof(text)
+    name, role, formula = parse_fof_statement(text)
     if role not in roles:
         msg = f"FOF role {role!r} is not accepted here; expected {sorted(roles)}"
         raise RuleSyntaxError(msg)
@@ -34,51 +49,61 @@ def _parse_role(text: str, roles: frozenset[str]) -> tuple[str, str, Expr]:
 
 def _validate_formula(formula: Expr) -> None:
     if not isinstance(formula, Expr):
-        msg = "Expected a solver Expr"
+        msg = "Expected an unsat Expr"
         raise InvalidArgumentError(msg)
-    if formula.sort != BOOL_SORT:
+    if not formula.is_bool:
         msg = "Premises and conclusion must be Boolean formulas"
         raise SortMismatchError(msg)
-    _validate_node(formula, frozenset())
+    _validate_node(formula, 0)
 
 
-def _validate_node(node: Expr, bound: frozenset[BoundVar]) -> None:
-    if node.sort != BOOL_SORT and not isinstance(node.sort, USort):
+def _validate_node(node: Expr, bound_depth: int) -> None:
+    if not node.is_bool and node.sort.kind is not SortKind.UNINTERPRETED:
         msg = f"Unsupported sort for entailment: {node.sort}"
         raise SortMismatchError(msg)
     if isinstance(node, BoundVar):
-        if node not in bound:
-            msg = f"Free first-order variable: {node.name}"
-            raise InvalidArgumentError(msg)
-    elif isinstance(node, Var):
-        if node.sort != BOOL_SORT:
-            msg = f"Free first-order variable: {node.name}"
+        if node.sort.kind is not SortKind.UNINTERPRETED:
+            msg = f"Unsupported sort for bound variable: {node.sort}"
+            raise SortMismatchError(msg)
+        if node.index < 0 or node.index >= bound_depth:
+            msg = f"Free first-order variable at de Bruijn index {node.index}"
             raise InvalidArgumentError(msg)
     elif isinstance(node, Quantifier):
-        _validate_quantifier(node, bound)
+        _validate_quantifier(node, bound_depth)
     elif isinstance(node, App):
-        for child in node.args:
-            _validate_node(child, bound)
-    elif not isinstance(node, Const):
+        _validate_app(node, bound_depth)
+    elif isinstance(node, Const):
+        if not node.is_bool:
+            msg = f"Unsupported constant for entailment: {node}"
+            raise InvalidArgumentError(msg)
+    else:
         msg = f"Unsupported expression node: {type(node).__name__}"
         raise InvalidArgumentError(msg)
 
 
-def _validate_quantifier(node: Quantifier, bound: frozenset[BoundVar]) -> None:
-    if node.body.sort != BOOL_SORT:
+def _validate_app(node: App, bound_depth: int) -> None:
+    if node.decl.kind not in _ALLOWED_DECL_KINDS:
+        msg = f"Unsupported operator for entailment: {node.decl.name}"
+        raise InvalidArgumentError(msg)
+    if node.is_const_symbol and node.sort.kind is SortKind.UNINTERPRETED and node.name[0].isupper():
+        msg = f"Free first-order variable: {node.name}"
+        raise InvalidArgumentError(msg)
+    for child in node.args:
+        _validate_node(child, bound_depth)
+
+
+def _validate_quantifier(node: Quantifier, bound_depth: int) -> None:
+    if not node.body.is_bool:
         msg = "Quantifier body must be Boolean"
         raise SortMismatchError(msg)
-    if any(not isinstance(var, BoundVar) or not isinstance(var.sort, USort) for var in node.bound_vars):
+    if any(sort.kind is not SortKind.UNINTERPRETED for sort in node.var_sorts):
         msg = "Quantifiers require bound variables over uninterpreted sorts"
         raise InvalidArgumentError(msg)
-    scope = bound | frozenset(node.bound_vars)
-    _validate_node(node.body, scope)
+    scope_depth = bound_depth + node.num_vars
+    _validate_node(node.body, scope_depth)
     for pattern in node.patterns:
-        if not isinstance(pattern, Pattern):
-            msg = "Quantifier triggers must be patterns"
-            raise InvalidArgumentError(msg)
-        for expr in pattern.exprs:
-            _validate_node(expr, scope)
+        for expr in pattern:
+            _validate_node(expr, scope_depth)
 
 
 __all__ = ["parse_premise_fof", "parse_query_fof"]

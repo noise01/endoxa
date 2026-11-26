@@ -2,9 +2,11 @@
 
 from collections.abc import Sequence
 
+from unsat import Expr
+
+from endoxa.governance._solver import check_satisfiability, negate
 from endoxa.governance.formulas import _validate_formula
 from endoxa.governance.results import EntailmentResult
-from endoxa.solver import Expr, Not, Solver
 
 
 def check_entailment(
@@ -29,15 +31,13 @@ def check_entailment(
     """
     for formula in (*premises, conclusion):
         _validate_formula(formula)
-    solver = Solver()
-    for formula in premises:
-        solver.add(formula)
-    status = solver.check(max_rounds=max_rounds, max_matches=max_matches)
+    status, _ = check_satisfiability(premises, max_rounds=max_rounds, max_matches=max_matches)
     if status != "SAT":
         return EntailmentResult(status, None)
-    # A fresh check avoids carrying a previous query's assumptions or state.
-    query = Solver()
-    for formula in premises:
-        query.add(formula)
-    query_status = query.check(Not(conclusion), max_rounds=max_rounds, max_matches=max_matches)
+    query_status, _ = check_satisfiability(
+        premises,
+        (negate(conclusion),),
+        max_rounds=max_rounds,
+        max_matches=max_matches,
+    )
     return EntailmentResult(status, query_status)
