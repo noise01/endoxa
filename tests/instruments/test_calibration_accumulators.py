@@ -9,8 +9,7 @@ nothing, which ``_tumbling`` never yields), and the property no wrapper test can
 express -- that folding one observation at a time agrees with computing over the
 whole stream at once.
 
-The last is the nearest thing here to what the differential harness gives the
-solver. There is no second implementation of a Brier score to compare against,
+The last acts as a single-pass oracle check. There is no second implementation of a Brier score to compare against,
 so the reference is the definition itself computed in one pass; what is under
 test is the folding, which is where an accumulator goes wrong.
 """

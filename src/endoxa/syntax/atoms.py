@@ -8,13 +8,12 @@ callers can never disagree about what an atom is.
 Pure and dependency-free -- stdlib only, importing nothing else in endoxa -- so it
 sits below everything.
 
-**Two narrower parsers remain elsewhere, deliberately.**
-:mod:`endoxa.governance.checks`
-each read atoms with a stricter pattern: theirs tolerates no whitespace around
-the parenthesis and drops empty terms, so ``p (a)`` and ``p(a,,b)`` mean
-something to them that they do not mean here. Folding those in would *widen* the
-grammar the revision path accepts, which is a change of behaviour rather than a
-tidy-up.
+**A narrower validator remains in governance, deliberately.**
+:func:`~endoxa.governance.canonical_atom` enforces a stricter ground-atom
+grammar (lowercase ASCII names, no whitespace before ``(``, no empty terms, and
+bare propositions allowed), so ``p (a)`` and ``p(a,,b)`` are rejected there
+rather than normalized. Folding that validation into :func:`parse_atom` would
+change what callers outside governance accept.
 """
 
 import re

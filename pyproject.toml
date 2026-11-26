@@ -78,6 +78,8 @@ ignore = [
     # is a few hundred places for it to drift out of agreement with itself.
     "CPY001",
     "D1",      # docstrings are required by review, not by lint
+    "D203",    # incompatible with D211 (no blank line before class docstring)
+    "D213",    # incompatible with D212 (multi-line summary starts on first line)
     "D413",    # no blank line after the last docstring section
     "PLR0911", # dispatch functions return early per branch
     # TC001/TC002/TC003 move an import used only in annotations into an
@@ -149,9 +151,7 @@ strict = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# The differential harness is a helper package under tests/, imported by the two
-# tests that drive it; the repo root has to be importable for that to resolve.
-pythonpath = ["."]
+asyncio_default_fixture_loop_scope = "function"
 # strict-markers/strict-config: a mistyped marker or ini key must fail rather
 # than be silently ignored -- a check that cannot fail is not a check.
 addopts = ["--strict-markers", "--strict-config"]

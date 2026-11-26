@@ -700,8 +700,14 @@ exists to get right has never once been taken outside a test.
 belief's footing and "was never exercised". It records nothing, and it is
 tested. The gap is the one stated above. See the 0.1.0 entry.)*
 
-[Unreleased]: https://github.com/noise01/endoxa/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/noise01/endoxa/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/noise01/endoxa/compare/v0.9.0...v0.10.0
+[0.9.0]: https://github.com/noise01/endoxa/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/noise01/endoxa/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/noise01/endoxa/compare/v0.6.2...v0.7.0
+[0.6.2]: https://github.com/noise01/endoxa/compare/v0.6.1...v0.6.2
+[0.6.1]: https://github.com/noise01/endoxa/compare/v0.6.0...v0.6.1
+[0.6.0]: https://github.com/noise01/endoxa/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/noise01/endoxa/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/noise01/endoxa/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/noise01/endoxa/compare/v0.2.1...v0.3.0
