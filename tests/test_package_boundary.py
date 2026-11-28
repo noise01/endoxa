@@ -98,7 +98,19 @@ def _real_files() -> Corpus:
 #: reads every markdown file every dependency ever shipped and fails on someone
 #: else's prose.
 NOT_OURS = frozenset(
-    {".git", ".venv", "venv", "dist", "build", "node_modules", ".mypy_cache", ".pytest_cache", ".ruff_cache"},
+    {
+        ".git",
+        ".import_linter_cache",
+        ".mypy_cache",
+        ".pytest_cache",
+        ".ruff_cache",
+        ".rumdl_cache",
+        ".venv",
+        "build",
+        "dist",
+        "node_modules",
+        "venv",
+    },
 )
 
 #: The one document exempt from the pointer rules. A log of a change that forbade

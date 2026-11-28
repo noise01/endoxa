@@ -31,11 +31,12 @@ in :mod:`endoxa.instruments.calibration.replay`.
 
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
+from typing import cast
 
 from endoxa.errors import InvalidArgumentError
 from endoxa.instruments.calibration.ask_policy import AskOutcome, AskOutcomeCounts
 from endoxa.instruments.calibration.competence import BrierAccumulator
-from endoxa.instruments.calibration.knowledge import KnowledgeCalibrationStats
+from endoxa.instruments.calibration.knowledge import EpistemicStatus, KnowledgeCalibrationStats
 
 
 @dataclass(slots=True, frozen=True)
@@ -226,8 +227,8 @@ def windowed_knowledge(
             else:
                 nonknown_seen.add(obs.target)
             stats = stats.observe_transition(
-                previous=obs.previous_status,  # type: ignore[arg-type]
-                status=obs.status,  # type: ignore[arg-type]
+                previous=cast("EpistemicStatus | None", obs.previous_status),
+                status=cast("EpistemicStatus", obs.status),
                 first_time_known=first_time_known,
                 first_time_nonknown=first_time_nonknown,
             )

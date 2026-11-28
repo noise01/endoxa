@@ -26,6 +26,14 @@ class TestParseAtom:
         assert nullary.args == ()
         assert nullary.arity == 0
 
+    def test_bare_proposition(self) -> None:
+        bare = parse_atom(" ready ")
+        assert bare is not None
+        assert bare.predicate == "ready"
+        assert bare.args == ()
+        assert bare.arity == 0
+        assert bare.key() == "ready/0"
+
     def test_malformed_returns_none(self) -> None:
         assert parse_atom("not an atom") is None
         assert parse_atom("") is None

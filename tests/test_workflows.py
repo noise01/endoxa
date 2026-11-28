@@ -27,7 +27,7 @@ LITERAL_NEWLINE = re.compile(r"\\n")
 #: Named rather than globbed: a generated workflow does not belong here, since
 #: holding a generator's output to this would be a fight with the generator
 #: rather than a check on us, and a glob could not tell the two apart.
-WORKFLOWS = ["ci.yml", "release.yml"]
+WORKFLOWS = ["ci.yml", "publish.yml"]
 
 
 def _run_blocks(name: str) -> list[tuple[str, str]]:
@@ -36,7 +36,7 @@ def _run_blocks(name: str) -> list[tuple[str, str]]:
     return [
         (f"{name}:{job}:{step.get('name', '?')}", step["run"])
         for job, definition in document["jobs"].items()
-        for step in definition["steps"]
+        for step in definition.get("steps", ())
         if "run" in step
     ]
 
@@ -69,7 +69,7 @@ def test_a_real_continuation_is_not_caught():
 
 def test_the_release_step_reads_the_file_the_step_before_it_writes():
     """Two steps joined only by a filename, which nothing else would notice."""
-    scripts = dict(_run_blocks("release.yml"))
+    scripts = dict(_run_blocks("publish.yml"))
     writers = [script for script in scripts.values() if "> release-notes.md" in script]
     cutters = [script for script in scripts.values() if "gh release create" in script]
     assert len(writers) == 1, writers

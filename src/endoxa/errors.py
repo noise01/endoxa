@@ -45,39 +45,13 @@ class SortMismatchError(EndoxaError, TypeError):
     """
 
 
-class ArityMismatchError(EndoxaError, ValueError):
-    """A function or predicate applied to the wrong number of arguments."""
-
-
 class InvalidArgumentError(EndoxaError, ValueError):
     """An argument outside the range the function is defined for."""
 
 
-class SolverStateError(EndoxaError, RuntimeError):
-    """The engine was asked for something its current state cannot give.
-
-    Popping a scope that was never pushed, or reading a model from a search that
-    has not run or that came back UNSAT. The call is not wrong in itself, only
-    wrong now.
-    """
-
-
-class InternalError(EndoxaError, RuntimeError):
-    """An invariant inside this package did not hold.
-
-    Distinct from the rest on purpose: the others say a caller asked for
-    something that cannot be given, and this one says the package reached a state
-    it does not believe is reachable. Seeing one is grounds for a bug report
-    rather than for handling it.
-    """
-
-
 __all__ = [
-    "ArityMismatchError",
     "EndoxaError",
-    "InternalError",
     "InvalidArgumentError",
     "RuleSyntaxError",
-    "SolverStateError",
     "SortMismatchError",
 ]

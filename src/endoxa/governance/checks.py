@@ -11,9 +11,7 @@ from endoxa.governance._validation import canonical_atom
 from endoxa.governance.formulas import parse_premise_fof, parse_query_fof
 from endoxa.governance.premises import PremiseSet
 from endoxa.governance.results import Assumption, ConsistencyResult, EntailmentResult
-from endoxa.syntax.atoms import parse_atom
-
-FUNCTIONAL_MIN_ARITY = 2
+from endoxa.syntax.atoms import FUNCTIONAL_MIN_ARITY, parse_atom
 
 
 def _atom_expression(text: str) -> Expr:
