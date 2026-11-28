@@ -2,25 +2,41 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: ["main"]
   pull_request:
+  workflow_call:
+    inputs:
+      skip-build-smoke:
+        description: Skip building and smoke-testing the wheel inside the CI job
+        required: false
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The static checks answer the same on every platform, so they run once. What
-  # differs across platforms is what the code does when it runs, and that is the
-  # `platforms` job below.
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
+          python-version: "3.14"
           enable-cache: true
 
       - name: Sync
-        run: uv sync --all-extras --dev
+        run: uv sync --locked --all-extras --dev
 
       - name: Lint
         run: uv run ruff check .
@@ -28,55 +44,90 @@ jobs:
       - name: Format
         run: uv run ruff format --check .
 
+      - name: Types
+        run: uv run ty check
+
       - name: Import contracts
         run: uv run lint-imports
 
-      - name: Types
-        run: uv run mypy
+      - name: Markdown lint
+        run: uv run rumdl check .
 
-      # Measured here only. The platform jobs run the same suite and would report
-      # the same number; the floor job runs it at the oldest dependencies, where a
-      # difference would say something about those rather than about the tests.
       - name: Test
         run: uv run pytest --cov=endoxa
 
-  # This package is developed on Windows and was tested only on Linux, which is
-  # the wrong way round: the platform its author would hit a break on was the one
-  # nothing checked. Text decoding is the concrete reason -- a file read without
-  # an explicit encoding takes the locale's, and on Windows that is a legacy code
-  # page rather than UTF-8.
+      - name: Build and smoke-test wheel
+        if: ${{ !inputs.skip-build-smoke }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          uv build
+          shopt -s nullglob
+          wheels=(dist/*.whl)
+          if [ "${#wheels[@]}" -ne 1 ]; then
+            echo "Expected 1 wheel in dist/, found ${#wheels[@]}" >&2
+            exit 1
+          fi
+          uv run --isolated --no-project --with "${wheels[0]}" python - <<'EOF'
+          from pathlib import Path
+          import endoxa
+          from endoxa.governance import Assertion, PremiseSet, propose_revision
+
+          pkg_dir = Path(endoxa.__file__).resolve().parent
+          if not (pkg_dir / "py.typed").is_file():
+              raise SystemExit("py.typed is missing from installed wheel")
+
+          premises = PremiseSet(
+              assertions=(
+                  Assertion(id="a1", atom="open(door)", truth_value=True, confidence=0.8),
+                  Assertion(id="a2", atom="open(door)", truth_value=False, confidence=0.3),
+              )
+          )
+          outcome = propose_revision(premises)
+          if outcome.decision != "proposed" or outcome.changes[0].target.id != "a2":
+              raise SystemExit("Wheel smoke check failed")
+          EOF
+
   platforms:
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
+          python-version: "3.14"
           enable-cache: true
 
       - name: Sync
-        run: uv sync --all-extras --dev
+        run: uv sync --locked --all-extras --dev
 
       - name: Test
         run: uv run pytest
 
-  # A lower bound nothing installs is a number, not a claim. Resolution takes the
-  # newest of everything by default, so `unsat>=0.3.0` has never meant that 0.3.0
-  # works -- only that someone typed it. This installs the oldest version each
-  # direct dependency allows and runs the suite against that.
   floor:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Install uv
-        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
+          python-version: "3.14"
           enable-cache: true
 
       - name: Sync at the declared lower bounds

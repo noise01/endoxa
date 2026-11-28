@@ -27,7 +27,10 @@ Run all CI checks before committing:
 ```bash
 uv run ruff check .
 uv run ruff format --check .
+uv run ty check
 uv run lint-imports
-uv run mypy
+uv run rumdl check .
 uv run pytest --cov=endoxa
 ```
+
+Do not leave a `dist/` build directory lingering in the repository root; pass `--out-dir` outside the repo when testing `uv build` locally.

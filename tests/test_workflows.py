@@ -36,7 +36,7 @@ def _run_blocks(name: str) -> list[tuple[str, str]]:
     return [
         (f"{name}:{job}:{step.get('name', '?')}", step["run"])
         for job, definition in document["jobs"].items()
-        for step in definition["steps"]
+        for step in definition.get("steps", ())
         if "run" in step
     ]
 

@@ -30,14 +30,27 @@ validators publicly. Migrate callers before upgrading from 0.9.0.
 - Replace the embedded `endoxa.solver` engine and `lark` dependency with
   `unsat>=0.3.0`, wrapped internally by `endoxa.governance._solver` so
   malformed TPTP inputs continue to raise `endoxa.errors.RuleSyntaxError`.
-- Rewrite `README.md`, `AGENTS.md`, `examples/README.md`, and `SECURITY.md` to
-  reflect the `unsat`-backed architecture and caller-owned boundary.
+- Rewrite `README.md`, `AGENTS.md`, and `examples/README.md` to reflect the
+  `unsat`-backed architecture and caller-owned boundary.
+- Replace `mypy` with `ty` and add `rumdl` and `pytest-timeout` in development
+  tooling and hardened CI/publish workflows.
+
+### Fixed
+
+- Support bare propositions (arity-0 atoms without parentheses) in
+  `endoxa.syntax.parse_atom` and `endoxa.instruments.coverage.compute_coverage_snapshot`.
+- Handle directional polarity for top-level Boolean equivalences (`<=>`),
+  conjunctions, negation, `Xor`, and `If` in `rule_antecedent_links`, and
+  reuse `FUNCTIONAL_MIN_ARITY` from `endoxa.syntax.atoms`.
 
 ### Removed
 
 - Remove the embedded `endoxa.solver` package and `lark` runtime dependency
   without compatibility aliases.
-- Remove the generated `openwiki/` directory and `CLAUDE.md` pointer.
+- Remove unused solver-era error classes (`ArityMismatchError`,
+  `SolverStateError`, `InternalError`) from `endoxa.errors`.
+- Remove the generated `openwiki/` directory, `CLAUDE.md`, `NOTICE`, and
+  `SECURITY.md`.
 
 ## [0.9.0]
 
@@ -263,11 +276,13 @@ restore requires recorded atom, stance and confidence. Source is optional.
   resolve formulas from atoms and return IDs through operations, cores and
   holds. Governance rejects duplicate IDs, duplicate atom ownership and
   belief/rule ID collisions; support excludes all aliases of its target.
+
 - Ledger operations and reconstructed states retain optional explicit
   atom/stance/source. Replay refuses an ID's changing atom or origin kind,
   while explicit stance updates can move a preference band. Actor stays the
   writer. Legacy replay and missing metadata remain distinct; strict restore
   refuses to guess a belief from unrecorded fields.
+
 - Add `parse_premise_fof`, `parse_query_fof` and `Rule.from_fof` for strict
   single closed Boolean FOF statements. Names and source text are preserved;
   premise/query roles are checked without assigning priority or provenance.
@@ -329,6 +344,7 @@ restore requires recorded atom, stance and confidence. Source is optional.
   anything than one that is not, and saying so plainly is more use to a reader
   than saying nothing. The other four answer the questions a reader arrives with,
   in the place they arrive.
+
 - **The boundary rules now read the documents as well as the source.** Every rule
   in `tests/test_package_boundary.py` was written against `.py` files and swept
   `src/` and `tests/`, which left every markdown file in the project outside all
@@ -449,7 +465,6 @@ Before this the answer was `lark.exceptions.UnexpectedToken`.
   single closed Boolean FOF statements. Names and source text are preserved;
   premise/query roles are checked without assigning priority or provenance.
   Legacy constructors, FOF parser and entailment query remain compatible.
-
 - **`endoxa.errors`.** Every error this package raises on its own behalf derives
   from `EndoxaError`, and each also derives from the built-in a caller would
   reach for without knowing about the module — `RuleSyntaxError` is a
@@ -511,10 +526,12 @@ of the 63 exported callables they were not, and had never been.
   Fixed by importing those names at runtime, in the twenty-four modules that had
   moved them. ``TC001``/``TC002``/``TC003`` are switched off with the reason
   written next to them, or they would put every one of them back.
+
 - **A test now holds the promise.** It walks every package under ``endoxa`` that
   declares ``__all__`` -- read off the source tree, not from a list that would
   need keeping in step -- and calls ``get_type_hints`` on everything exported.
   With a positive control that plants the exact shape and shows it caught.
+
 - **``build_predicate_graph`` returns a ``PredicateGraph``.** ``nx.Graph`` is
   generic to a type checker and a plain class at runtime, so the ``nx.Graph[str]``
   that 0.2.0 introduced raised as soon as anything read the annotation. The alias

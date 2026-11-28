@@ -48,16 +48,20 @@ def _predicate_symbols(expr: Expr) -> set[str]:
     return symbols
 
 
+_BINARY_ARITY = 2
+
+
 def _split_by_polarity(expr: Expr) -> tuple[set[str], set[str]]:
     """Split a rule's predicate symbols into (antecedents, consequents) by polarity.
 
-    An implication ``p(X) => q(X)`` keeps ``DeclKind.IMPLIES`` (flips polarity
-    for its antecedent and preserves polarity for its consequent), while ``Not``
-    flips polarity for its operand. Walking the AST while tracking polarity
-    recovers the direction that :func:`build_predicate_graph` (undirected)
-    discards. A predicate at negative polarity is an antecedent, at positive
-    polarity a consequent; a bare fact axiom contributes a single positive
-    (consequent) predicate with no antecedents.
+    An implication ``p(X) => q(X)`` flips polarity for its antecedent and
+    preserves polarity for its consequent, while ``Not`` flips polarity for its
+    operand. ``ITE`` visits its condition in both polarities while preserving
+    polarity across its branches; Boolean ``EQ`` and ``XOR`` visit their
+    operands in both polarities when not already split by
+    :func:`_iter_directional_rules`. A predicate at negative polarity is an
+    antecedent, at positive polarity a consequent; a bare fact axiom contributes
+    a single positive (consequent) predicate with no antecedents.
     """
     antecedents: set[str] = set()
     consequents: set[str] = set()
@@ -68,16 +72,50 @@ def _split_by_polarity(expr: Expr) -> tuple[set[str], set[str]]:
             if node.is_bool and node.decl.is_uninterpreted:
                 (consequents if positive else antecedents).add(node.decl.name)
                 continue  # arguments are term-sorted; no nested predicates to visit
-            if node.decl.kind is DeclKind.NOT:
+            kind = node.decl.kind
+            if kind is DeclKind.NOT:
                 stack.append((node.args[0], not positive))
-            elif node.decl.kind is DeclKind.IMPLIES:
+            elif kind is DeclKind.IMPLIES:
                 stack.append((node.args[0], not positive))
                 stack.append((node.args[1], positive))
+            elif kind is DeclKind.ITE:
+                stack.append((node.args[0], True))
+                stack.append((node.args[0], False))
+                stack.append((node.args[1], positive))
+                stack.append((node.args[2], positive))
+            elif kind is DeclKind.XOR or (kind is DeclKind.EQ and node.args and node.args[0].is_bool):
+                for arg in node.args:
+                    stack.append((arg, True))
+                    stack.append((arg, False))
             else:
                 stack.extend((arg, positive) for arg in node.args)
         elif isinstance(node, Quantifier):
             stack.append((node.body, positive))
     return antecedents, consequents
+
+
+def _iter_directional_rules(expr: Expr) -> list[Expr]:
+    """Unwrap top-level quantifiers, conjunctions, and Boolean equivalences."""
+    rules: list[Expr] = []
+    stack: list[Expr] = [expr]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, Quantifier):
+            stack.append(node.body)
+        elif isinstance(node, App) and node.decl.kind is DeclKind.AND:
+            stack.extend(node.args)
+        elif (
+            isinstance(node, App)
+            and node.decl.kind is DeclKind.EQ
+            and len(node.args) == _BINARY_ARITY
+            and node.args[0].is_bool
+        ):
+            left, right = node.args
+            rules.append(node.ctx.mk_implies(left, right))
+            rules.append(node.ctx.mk_implies(right, left))
+        else:
+            rules.append(node)
+    return rules
 
 
 def rule_antecedent_links(rule_exprs: Sequence[Expr]) -> dict[str, set[str]]:
@@ -99,9 +137,10 @@ def rule_antecedent_links(rule_exprs: Sequence[Expr]) -> dict[str, set[str]]:
     """
     links: dict[str, set[str]] = {}
     for expr in rule_exprs:
-        antecedents, consequents = _split_by_polarity(expr)
-        for consequent in consequents:
-            links.setdefault(consequent, set()).update(antecedents)
+        for directional in _iter_directional_rules(expr):
+            antecedents, consequents = _split_by_polarity(directional)
+            for consequent in consequents:
+                links.setdefault(consequent, set()).update(antecedents)
     return links
 
 

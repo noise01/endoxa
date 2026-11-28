@@ -112,14 +112,14 @@ pip install "endoxa[coverage]"  # rule-network predicate coverage over unsat.Exp
 
 ```bash
 uv sync --locked --all-extras --dev
-uv run ruff check . && uv run ruff format --check . && uv run lint-imports && uv run mypy && uv run pytest --cov=endoxa
+uv run ruff check . && uv run ruff format --check . && uv run ty check && uv run lint-imports && uv run rumdl check . && uv run pytest --cov=endoxa
 ```
 
 Bug reports and PRs are welcome on GitHub issues (maintained on a best-effort
-basis). Report security issues via
-[private advisories](https://github.com/noise01/endoxa/security/advisories/new);
-see [SECURITY.md](SECURITY.md).
+basis). Report security vulnerabilities through
+[private advisories](https://github.com/noise01/endoxa/security/advisories/new)
+rather than public issues.
 
 ## License
 
-Apache-2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Apache-2.0. See [LICENSE](LICENSE).

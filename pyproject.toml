@@ -5,7 +5,7 @@ description = "SMT-checked premises, verified revision proposals, and independen
 readme = "README.md"
 requires-python = ">=3.14"
 license = "Apache-2.0"
-license-files = ["LICENSE", "NOTICE"]
+license-files = ["LICENSE"]
 authors = [{ name = "noise01" }]
 keywords = [
     "agent",
@@ -15,8 +15,6 @@ keywords = [
     "smt",
     "truth-maintenance",
 ]
-# No license classifier: PEP 639 forbids pairing one with a `license`
-# expression, and the expression above is the authoritative statement.
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
     "Intended Audience :: Developers",
@@ -24,10 +22,6 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
     "Typing :: Typed",
 ]
-# The core -- premise checks, revision proposals -- takes one dependency:
-# the ``unsat`` SMT solver and its zero-dependency TPTP FOF parser. The two
-# packages that need more are optional, so governing beliefs never drags in a
-# model framework or a graph library.
 dependencies = ["unsat>=0.3.0"]
 
 [project.optional-dependencies]
@@ -36,28 +30,26 @@ coverage = ["networkx[default]>=3.6.1"]
 
 [project.urls]
 Homepage = "https://github.com/noise01/endoxa"
+Repository = "https://github.com/noise01/endoxa"
 Changelog = "https://github.com/noise01/endoxa/blob/main/CHANGELOG.md"
 Issues = "https://github.com/noise01/endoxa/issues"
 
 [build-system]
-requires = ["uv_build>=0.9.22,<0.13.0"]
+requires = ["uv_build>=0.13.9,<0.14.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
-    "hypothesis>=6.100",
-    "import-linter>=2.3",
-    "mypy>=1.18",
-    "pytest>=9.0.3",
-    # The trace store is an async port, so its contract test needs an async runner.
+    "hypothesis>=6.170.17",
+    "import-linter>=2.17",
+    "pytest>=9.2.0",
     "pytest-asyncio>=1.3.0",
-    # 6.0.3 is the first release with a wheel for this Python. Older ones fall
-    # back to building from source and fail there, which the `floor` CI job
-    # found the day this was added -- the bound below was written without
-    # checking, and the job exists for exactly that.
-    "pytest-cov>=7.0",
+    "pytest-cov>=7.1.0",
+    "pytest-timeout>=2.4.0",
     "pyyaml>=6.0.3",
-    "ruff>=0.15.17",
+    "ruff>=0.17.6",
+    "rumdl>=0.3.6",
+    "ty>=0.0.111",
     "types-networkx>=3.6",
 ]
 
@@ -71,24 +63,14 @@ line-ending = "lf"
 [tool.ruff.lint]
 select = ["ALL"]
 ignore = [
-    "COM812",  # conflicts with the formatter; trailing commas are its job
-    # The Apache-2.0 grant is stated once, in LICENSE and NOTICE, rather than
-    # repeated atop every file. Per-file headers are conventional for this
-    # licence but not required by it, and a notice restated a few hundred times
-    # is a few hundred places for it to drift out of agreement with itself.
-    "CPY001",
-    "D1",      # docstrings are required by review, not by lint
+    "COM812",  # handled by the formatter
+    "CPY001",  # license stated in LICENSE rather than per-file headers
+    "D1",      # docstrings reviewed by humans rather than lint
     "D203",    # incompatible with D211 (no blank line before class docstring)
-    "D213",    # incompatible with D212 (multi-line summary starts on first line)
+    "D213",    # incompatible with D212 (multi-line summary on first line)
     "D413",    # no blank line after the last docstring section
     "PLR0911", # dispatch functions return early per branch
-    # TC001/TC002/TC003 move an import used only in annotations into an
-    # ``if TYPE_CHECKING`` block. That saves import time and costs the annotation:
-    # with PEP 649 the name is looked up when something reads the annotations
-    # back, and it is not there. It had left 26 of this package's 63 exported
-    # symbols with signatures that raise NameError under ``get_type_hints``, which
-    # is what ``py.typed`` and the Typing :: Typed classifier promise will work.
-    # A test holds the promise; these three rules would undo it.
+    # PEP 649 evaluates exported annotations at runtime; keep annotated imports live.
     "TC001",
     "TC002",
     "TC003",
@@ -96,8 +78,8 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "examples/**/*.py" = [
-    "INP001", # a directory of scripts is not a package
-    "T201",   # printing is what an example is for
+    "INP001",
+    "T201",
 ]
 "tests/**/*.py" = [
     "ANN001",
@@ -108,80 +90,47 @@ ignore = [
     "INP001",
     "PLR2004",
     "S101",
-    "S311", # seeded pseudo-random generation is the point of the harness, not crypto
+    "S311",
     "SLF001",
 ]
 
 [tool.coverage.run]
 source = ["src/endoxa"]
-# Branch coverage, not line. A line that runs is not a line whose alternatives
-# ran, and this package is mostly branches -- a solver, a revision preference, a
-# fold with seven operations. The difference here is only two points, which is
-# itself worth knowing.
 branch = true
 
 [tool.coverage.report]
 precision = 2
 show_missing = true
 skip_covered = true
-# A ratchet against a drop worth noticing, not a lock on the figure. Two things
-# keep it below what a run reports:
-#
-# - Part of the suite is a random sweep, so the number moves run to run. Measured
-#   over four runs: 86.63, 87.41, 87.39, 87.39 -- a spread of 0.78. A floor set at
-#   the number seen would fail on an unlucky Tuesday, which is how a ratchet earns
-#   a reputation for noise and then gets deleted.
-# - A refactor that moves the denominator by a statement is not a coverage
-#   regression and should not read as one.
-#
-# So: below the low end of the observed range, not below the mean. Raise it when
-# the range clears the next whole point; lowering it means writing down why.
 fail_under = 85
 
-[tool.mypy]
-# Scoped to the shipped package. The tests carry deliberate looseness -- untyped
-# fixtures, private access, planted violations -- and holding them to the same
-# bar would mean annotating a harness rather than checking a library.
-files = ["src/endoxa"]
-strict = true
-# strict turns on warn_unused_ignores, which is the half that matters most here:
-# before this, two suppressions in `derive` were malformed and had been
-# suppressing nothing, and a third named a checker that was not installed. A
-# suppression nobody verifies is a claim nobody checks.
+[tool.ty.environment]
+python-version = "3.14"
+
+[tool.ty.src]
+include = ["src/endoxa"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+timeout = 30
 asyncio_default_fixture_loop_scope = "function"
-# strict-markers/strict-config: a mistyped marker or ini key must fail rather
-# than be silently ignored -- a check that cannot fail is not a check.
 addopts = ["--strict-markers", "--strict-config"]
 
 [tool.importlinter]
 root_package = "endoxa"
 
-# The package is a DAG, and this states the whole of it: a layer may import the
-# layers below it and never the ones above. Reading it bottom-up --
-#
-#   errors       the exceptions this package raises; depends on nothing, so that
-#                every layer above may raise them.
-#   syntax       parses an atom's shape; depends on nothing else.
-#   governance   decides what to do about beliefs, backed by ``unsat``.
-#   trace        records the series of thoughts; independent of the decision.
-#   instruments  measures everything and is imported by nothing, because a
-#                measure that its subject can reach is a measure its subject can
-#                move.
-#
-# A new top-level package or module is not in this list and would escape the rule
-# in silence, so the port owes a completeness test that everything directly under
-# `endoxa` appears here -- an enumeration without a check is an enumeration that
-# rots.
 [[tool.importlinter.contracts]]
 name = "The package is a DAG"
 type = "layers"
+containers = ["endoxa"]
+exhaustive = true
 layers = [
-    "endoxa.instruments",
-    "endoxa.trace",
-    "endoxa.governance",
-    "endoxa.syntax",
-    "endoxa.errors",
+    "instruments",
+    "trace",
+    "governance",
+    "syntax",
+    "errors",
 ]
+
+[tool.rumdl]
+disable = ["MD013"]

@@ -19,9 +19,9 @@ change what callers outside governance accept.
 import re
 from dataclasses import dataclass
 
-#: A ground ``name(args)`` atom. Terms are not parsed further: beliefs are ground
-#: atoms and their terms are compared as strings.
-_PREDICATE_PATTERN = re.compile(r"^\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*\((.*)\)\s*$")
+#: A ground ``name(args)`` atom or bare ``name`` proposition. Terms are not
+#: parsed further: beliefs are ground atoms and their terms are compared as strings.
+_PREDICATE_PATTERN = re.compile(r"^\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:\((.*)\))?\s*$")
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,16 +42,20 @@ class ParsedAtom:
 
 
 def parse_atom(expr: str) -> ParsedAtom | None:
-    """Parse ``"name(a, b)"`` into a :class:`ParsedAtom`, or ``None`` if malformed.
+    """Parse ``"name(a, b)"`` or a bare proposition ``"name"`` into a :class:`ParsedAtom`.
 
-    Arity-0 atoms (``"p()"``) yield an empty argument tuple. Argument terms are
-    whitespace-trimmed; nested structure is not parsed, since terms are compared
-    as strings.
+    Returns ``None`` if ``expr`` does not match the ground-atom syntax.
+    Arity-0 atoms (``"p"`` or ``"p()"``) yield an empty argument tuple.
+    Argument terms are whitespace-trimmed; nested structure is not parsed, since
+    terms are compared as strings.
     """
     match = _PREDICATE_PATTERN.match(expr)
     if match is None:
         return None
-    args_str = match.group(2).strip()
+    raw_args = match.group(2)
+    if raw_args is None:
+        return ParsedAtom(predicate=match.group(1), args=())
+    args_str = raw_args.strip()
     args = tuple(part.strip() for part in args_str.split(",")) if args_str else ()
     return ParsedAtom(predicate=match.group(1), args=args)
 

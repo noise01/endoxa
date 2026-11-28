@@ -1,3 +1,5 @@
+from unsat import Bool, If, Xor
+
 from endoxa.governance import parse_premise_fof
 from endoxa.instruments.coverage import (
     build_predicate_graph,
@@ -68,7 +70,29 @@ def test_rule_antecedent_links_merges_across_rules() -> None:
     assert rule_antecedent_links([e1, e2]) == {"slippery": {"wet", "icy"}}
 
 
+def test_rule_antecedent_links_handles_negation_biconditional_xor_and_ite() -> None:
+    """Disjunction with Not, top-level biconditionals, Xor, and Ite map directionally."""
+    _n1, _r1, disj = parse_premise_fof("fof(r1, axiom, ![X] : (~p(X) | q(X))).")
+    assert rule_antecedent_links([disj]) == {"q": {"p"}}
+
+    _n2, _r2, bicond = parse_premise_fof("fof(r2, axiom, ![X] : (a(X) <=> b(X))).")
+    assert rule_antecedent_links([bicond]) == {"a": {"b"}, "b": {"a"}}
+
+    c, t, f = Bool("c"), Bool("t"), Bool("f")
+    assert rule_antecedent_links([Xor(t, f)]) == {"t": {"t", "f"}, "f": {"t", "f"}}
+    assert rule_antecedent_links([If(c, t, f)]) == {"t": {"c"}, "f": {"c"}, "c": {"c"}}
+
+
 # --- Unit: coverage snapshot (coverage/snapshot.py) --------------------
+
+
+def test_bare_proposition_belief_is_classified_as_linked_or_isolated() -> None:
+    """Bare propositional belief atoms are extracted alongside predicate(args) atoms."""
+    _name, _role, expr = parse_premise_fof("fof(link, axiom, ready => available).")
+    snapshot = compute_coverage_snapshot([expr], frozenset({"ready", "unrelated"}))
+    assert snapshot.linked_predicates == frozenset({"ready"})
+    assert snapshot.isolated_predicates == frozenset({"unrelated"})
+    assert snapshot.linked_ratio == 0.5
 
 
 def test_linked_predicate_is_reported_as_linked() -> None:
