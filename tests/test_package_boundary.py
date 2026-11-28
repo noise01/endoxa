@@ -100,6 +100,7 @@ def _real_files() -> Corpus:
 NOT_OURS = frozenset(
     {
         ".git",
+        ".grimp_cache",
         ".import_linter_cache",
         ".mypy_cache",
         ".pytest_cache",

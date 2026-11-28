@@ -1,4 +1,4 @@
-name: Publish to PyPI
+name: Release
 
 on:
   push:
@@ -58,7 +58,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           awk -v heading="## [${version}]" '
-            $0 == heading { found = 1; next }
+            index($0, heading) == 1 && (length($0) == length(heading) || substr($0, length(heading) + 1, 1) == " ") { found = 1; next }
             found && /^## \[/ { exit }
             found { print }
           ' CHANGELOG.md > release-notes.md
